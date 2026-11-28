@@ -196,7 +196,7 @@ h2.sure{color:var(--ok)}
 
   // ---- Screens
   function showLogin(msg, err) {
-    session = null; students = []; index = []; families = {}; notices = null; model = null; store(null);
+    session = null; students = []; index = []; families = {}; notices = null; model = null; labels = {}; store(null);
     login.hidden = false; search.hidden = true; signout.hidden = true; sheets.hidden = true; clubview.hidden = true; cview.textContent = ''; title.textContent = SHEETS[1][2]; res.textContent = ''; foot.textContent = ''; q.value = '';
     say(msg || 'Sign in with your school APP username and password.', err);
   }
@@ -261,7 +261,7 @@ h2.sure{color:var(--ok)}
           var dates = n.puntual_dates || [], sent = new Date(n.created_at);
           if (dates.length ? dates.indexOf(today) < 0 : day(sent) !== today) return;
           var item = {
-            type: Number(n.id_notificacions_tipus), typeName: txt((n.notificacions_tipus || {}).en) || 'Other',
+            id: Number(n.id) || 0, type: Number(n.id_notificacions_tipus), typeName: txt((n.notificacions_tipus || {}).en) || 'Other',
             from: txt(n.origen), motive: Number(n.motiu) || 0, reason: n.motiu ? txt((n.motiu_txt || {}).en) : '', msg: txt(n.missatge),
             sent: sent, sentToday: day(sent) === today, otherDays: dates.filter(function (x) { return x !== today; })
           };
@@ -285,6 +285,8 @@ h2.sure{color:var(--ok)}
     b.appendChild(el('div', 'nmeta', [when(n), n.from, n.reason].filter(Boolean).join(' · ')));
     b.appendChild(el('div', 'nmsg', n.msg || '(no message)'));
     if (n.otherDays.length) b.appendChild(el('div', 'nmeta', 'Also for ' + n.otherDays.map(shortDate).join(', ')));
+    var l = labels[n.id];
+    if (l && READ_AS[l.label]) b.appendChild(el('div', 'nmeta', 'Read as: ' + READ_AS[l.label] + ' (' + Math.round(100 * ((l.p || {})[l.label] || 0)) + '%)'));
     return b;
   }
   // One fold per notification type. Collection opens by itself: it is where families name who collects today.
@@ -363,6 +365,7 @@ h2.sure{color:var(--ok)}
     // attendance of September and October 2026 and checked on November 2026: 76% of the listed children came.
     // habit = how often the child came on this weekday; own = has an activity today; sibling = a sibling has one.
     var W = { base: 0.23, habit: 0.83, own: -1.06, sibling: 0.2 }, LISTED = 0.5;
+    var SURE = 0.8;                              // how sure Jev must be to decide. A first guess: not yet checked against attendance
     var TOLD = 0.75;                             // share of the children confirmed by a notification who did come
     var MIN_CHILDREN = 10;                       // fewer children than this on a date: not a normal school day
     var DAYS = ['dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres'];
@@ -422,20 +425,26 @@ h2.sure{color:var(--ok)}
     }
     // What today's notifications say about one child: 'told' (stays at the club), 'out' (not coming), 'check' or ''.
     // Deliberately cautious: only the two clear cases decide; anything else is left for the monitor to read.
-    function verdict(list) {
-      var told = false, out = false;
-      list.forEach(function (n) {
-        if (STAYS.indexOf(n.type) >= 0 && RE_CLUB.test(n.msg) && !RE_NO.test(n.msg)) told = true;
-        if (ABSENT.indexOf(n.type) >= 0 && n.motive && NOT_ILLNESS.indexOf(n.motive) < 0) out = true;
-      });
-      return told && out ? 'check' : told ? 'told' : out ? 'out' : list.length ? 'check' : '';
+    // labels: what Jev read in each notification (by notification number), when the n8n flow answered in time.
+    // A label only decides above SURE; below it, and for notifications without a label, the monitor reads the message.
+    function reading(n, labels) {
+      var p = labels && labels[n.id] && labels[n.id].p;
+      if (p) return (p.stays || 0) + (p.change || 0) >= SURE ? 'told' : (p.not_coming || 0) >= SURE ? 'out' : (p.unrelated || 0) >= SURE ? '' : 'check';
+      if (STAYS.indexOf(n.type) >= 0 && RE_CLUB.test(n.msg) && !RE_NO.test(n.msg)) return 'told';
+      if (ABSENT.indexOf(n.type) >= 0 && n.motive && NOT_ILLNESS.indexOf(n.motive) < 0) return 'out';
+      return 'check';
+    }
+    function verdict(list, labels) {
+      var got = {};
+      list.forEach(function (n) { got[reading(n, labels)] = true; });
+      return got.told && got.out ? 'check' : got.told ? 'told' : got.out ? 'out' : got.check ? 'check' : '';
     }
     // The three lists of one club, and how many children to expect in all. That total is the sum of every child's
     // chance, not the length of the lists: some listed children will not come and some unlisted ones will.
-    function lists(kids, exp, by) {
+    function lists(kids, exp, by, labels) {
       var r = { sure: [], think: [], out: [], total: 0 };
       kids.forEach(function (s) {
-        var e = exp[s.id] || { p: 0, of: 0 }, v = verdict(by[s.id] || []), row = { s: s, e: e, v: v };
+        var e = exp[s.id] || { p: 0, of: 0 }, v = verdict(by[s.id] || [], labels), row = { s: s, e: e, v: v };
         if (v === 'told') r.sure.push(row);
         else if (e.p >= LISTED) (v === 'out' ? r.out : r.think).push(row);
         r.total += v === 'told' ? Math.max(e.p, TOLD) : v === 'out' ? 0 : e.p;
@@ -449,6 +458,9 @@ h2.sure{color:var(--ok)}
   var CLUBS = [['little', 'Little ones', 'up to Year 2'], ['primary', 'Primary', 'Year 3 to Year 6']];
   var SHEETS = [['club', 'Afternoon club', 'Afternoon club · who do we expect today?'], ['pickup', 'Pickup authorizations', 'Pickups · who can collect this child?']];
   // On the dev preview only, ?date=2026-11-26 shows the lists as they would have been worked out that morning.
+  // The n8n flow that asks Jev (n8n/afterclub-etiquetar.json in this repo). Empty: the page uses only its own rules.
+  var LABELS_URL = 'https://n8n.bscd.cat/webhook/afterclub/etiquetar', LABELS_WAIT = 5000, labels = {};
+  var READ_AS = { stays: 'staying at the club', not_coming: 'not coming to the club', change: 'coming, pickup changes', unrelated: 'not about the club' };
   var FORCED = /\/dev\//.test(location.pathname) ? (/[?&]date=(\d{4}-\d\d-\d\d)/.exec(location.search) || [])[1] || '' : '';
   function todayIso() { return FORCED || day(new Date()); }
   function rows(d) { if (Array.isArray(d)) return d; for (var k in d || {}) if (Array.isArray(d[k])) return d[k]; return []; }
@@ -464,6 +476,24 @@ h2.sure{color:var(--ok)}
       asked.catch(function () { if (model === asked) model = null; });
     }
     return model;
+  }
+  // Asks the n8n flow what today's notifications of the club children mean. Only their type and text are sent,
+  // with this session's token so the flow can tell the request comes from signed-in staff. If the flow is slow
+  // or down, nothing is lost: the lists are drawn with the page's own rules and the next refresh asks again.
+  function readNotices(by) {
+    var ask = [], seen = {};
+    students.forEach(function (s) {
+      if (s.club) (by[s.id] || []).forEach(function (n) {
+        if (n.id && n.msg && !labels[n.id] && !seen[n.id]) { seen[n.id] = 1; ask.push({ id: n.id, type: n.typeName, text: n.msg }); }
+      });
+    });
+    if (!ask.length || !LABELS_URL) return Promise.resolve();
+    var stop = window.AbortController ? new AbortController() : null, wait = setTimeout(function () { if (stop) stop.abort(); }, LABELS_WAIT);
+    return fetch(LABELS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: session.token, notices: ask }), signal: stop ? stop.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (js) { var got = (js && js.labels) || {}; Object.keys(got).forEach(function (id) { labels[id] = got[id]; }); })
+      .catch(function () { /* drawn without labels */ })
+      .then(function () { clearTimeout(wait); });
   }
   function openSheet(s) {
     sheet = s; sheets.hidden = false; sheets.textContent = '';
@@ -485,7 +515,8 @@ h2.sure{color:var(--ok)}
     });
     cview.textContent = ''; cview.appendChild(el('div', 'quiet', 'Working out who we expect today…'));
     // Without permission to read the attendance history the page still shows who the families confirmed.
-    Promise.all([todaysNotices(), clubModel().catch(function (why) { if (why !== 'denied') throw why; noHistory = true; return null; })]).then(function (r) {
+    var read = todaysNotices().then(function (by) { return readNotices(by).then(function () { return by; }); });
+    Promise.all([read, clubModel().catch(function (why) { if (why !== 'denied') throw why; noHistory = true; return null; })]).then(function (r) {
       if (mine !== cseq || sheet !== 'club') return;
       fresh.textContent += ' · data from ' + new Date().toLocaleTimeString('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }) + (FORCED ? ' · showing ' + FORCED : '');
       drawClub(r[0], r[1], today, noHistory);
@@ -493,7 +524,7 @@ h2.sure{color:var(--ok)}
   }
   function drawClub(by, m, today, noHistory) {
     var kids = students.filter(function (s) { return s.club === club; });
-    var all = Club.lists(kids, m ? Club.expect(students, m, today) : {}, by);
+    var all = Club.lists(kids, m ? Club.expect(students, m, today) : {}, by, labels);
     var inClass = function (r) { return !pick || r.s.cls === pick; }, byClass = function (a, b) { return a.s.cls.localeCompare(b.s.cls) || a.s.name.localeCompare(b.s.name, 'es'); };
     var sure = all.sure.filter(inClass).sort(byClass), think = all.think.filter(inClass).sort(byClass), out = all.out.filter(inClass).sort(byClass);
     var weekdayName = new Date(today + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long' });
