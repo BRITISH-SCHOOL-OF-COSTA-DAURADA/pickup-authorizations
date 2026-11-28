@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <title>BSCD Pickups</title>
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--ink:#16202b;--mut:#5d6b7a;--line:#dfe3e8;--warn:#8a4b00;--warnbg:#fff1d6;--acc:#0b4f8a;--err:#a11b1b}
-@media (prefers-color-scheme:dark){:root{--bg:#11161c;--card:#1a222b;--ink:#eef2f6;--mut:#9aa7b4;--line:#2c3742;--warn:#ffcf7a;--warnbg:#3a2b0c;--acc:#8cc4ff;--err:#ff9a9a}}
+:root{--bg:#f4f5f7;--card:#fff;--ink:#16202b;--mut:#5d6b7a;--line:#dfe3e8;--warn:#8a4b00;--warnbg:#fff1d6;--acc:#0b4f8a;--err:#a11b1b;--ok:#1d6b3a}
+@media (prefers-color-scheme:dark){:root{--bg:#11161c;--card:#1a222b;--ink:#eef2f6;--mut:#9aa7b4;--line:#2c3742;--warn:#ffcf7a;--warnbg:#3a2b0c;--acc:#8cc4ff;--err:#ff9a9a;--ok:#8fd9a8}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:640px;margin:0 auto;padding:16px}
@@ -44,13 +44,39 @@ summary .count{margin-left:auto;background:var(--warnbg);color:var(--warn);borde
 .n{background:var(--bg);border-radius:10px;padding:10px;margin:0 0 8px}
 .nmeta{font-size:13px;color:var(--mut)}
 .nmsg{margin:3px 0;overflow-wrap:anywhere}
+.sheets{display:flex;border-bottom:2px solid var(--line);margin:0 0 14px}
+.sheets button{flex:1;width:auto;background:none;color:var(--mut);border-radius:0;padding:12px 6px;margin:0 0 -2px;border-bottom:3px solid transparent}
+.sheets button.on{color:var(--acc);border-bottom-color:var(--acc)}
+.clubs{display:flex;gap:6px;background:var(--line);border-radius:12px;padding:4px;margin-bottom:8px}
+.clubs button{flex:1;width:auto;padding:9px;margin:0;background:none;color:var(--mut);border-radius:9px}
+.clubs button.on{background:var(--card);color:var(--ink)}
+.fresh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--mut);margin:0 2px 4px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
+.chips button{flex:none;width:auto;margin:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:400}
+.chips button b{color:var(--acc)}
+.chips button.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.chips button.on b{color:var(--bg)}
+.total{display:flex;align-items:baseline;gap:10px;margin:6px 2px 0}
+.total b{font-size:30px;line-height:1;white-space:nowrap}
+.total span{color:var(--mut);font-size:14px}
+h2.sure{color:var(--ok)}
+.card.sure{border:2px solid var(--ok)}
+.kid{border-top:1px solid var(--line)}
+.kid:first-child{border-top:0}
+.ktop{display:flex;align-items:baseline;gap:8px;padding:11px 0;cursor:pointer}
+.kname{flex:1;font-weight:600}
+.kname.gone{text-decoration:line-through;color:var(--mut);font-weight:400}
+.ktop .year{white-space:nowrap}
+.chev{color:var(--mut);font-size:20px;line-height:1;width:16px;text-align:center}
+.tag{background:var(--warnbg);color:var(--warn);border-radius:999px;padding:1px 9px;font-size:13px;font-weight:600;white-space:nowrap}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
 <div class="banner" id="devbanner" hidden>Development preview. Not for daily use.</div>
-<header><h1>Pickups · who can collect this child?</h1><button class="link" id="signout" hidden>Sign out</button></header>
+<header><h1 id="title">Pickups · who can collect this child?</h1><button class="link" id="signout" hidden>Sign out</button></header>
+<nav class="sheets" id="sheets" hidden></nav>
 
 <form id="login" hidden>
   <label for="user">APP username</label>
@@ -63,6 +89,12 @@ summary .count{margin-left:auto;background:var(--warnbg);color:var(--warn);borde
 <div id="search" hidden>
   <div class="who" id="who"></div>
   <input id="q" type="search" placeholder="Student's first name or surname" autocomplete="off" autocapitalize="words">
+</div>
+<div id="clubview" hidden>
+  <div class="who" id="who2"></div>
+  <div class="clubs" id="clubs"></div>
+  <div class="fresh"><span id="fresh"></span><button class="link" id="refresh" type="button">Refresh</button></div>
+  <div id="cview"></div>
 </div>
 <div id="status"></div>
 <div id="res"></div>
@@ -84,8 +116,11 @@ summary .count{margin-left:auto;background:var(--warnbg);color:var(--warn);borde
 
   var $ = function (id) { return document.getElementById(id); };
   var login = $('login'), user = $('user'), pass = $('pass'), go = $('go'), search = $('search'), who = $('who'), q = $('q'),
-      status = $('status'), res = $('res'), foot = $('foot'), signout = $('signout');
+      status = $('status'), res = $('res'), foot = $('foot'), signout = $('signout'),
+      title = $('title'), sheets = $('sheets'), clubview = $('clubview'), clubs = $('clubs'), fresh = $('fresh'), cview = $('cview');
   var session = null, students = [], index = [], families = {}, notices = null, noticesAt = 0, timer = null, seq = 0;
+  // The page has two sheets: the afternoon club list and the pickup search. It opens on the club.
+  var sheet = 'club', club = 'primary', pick = '', model = null, modelDay = '', cseq = 0;
 
   function say(txt, err) { status.textContent = txt; status.className = err ? 'err' : ''; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
@@ -161,23 +196,23 @@ summary .count{margin-left:auto;background:var(--warnbg);color:var(--warn);borde
 
   // ---- Screens
   function showLogin(msg, err) {
-    session = null; students = []; index = []; families = {}; notices = null; store(null);
-    login.hidden = false; search.hidden = true; signout.hidden = true; res.textContent = ''; foot.textContent = ''; q.value = '';
+    session = null; students = []; index = []; families = {}; notices = null; model = null; store(null);
+    login.hidden = false; search.hidden = true; signout.hidden = true; sheets.hidden = true; clubview.hidden = true; cview.textContent = ''; title.textContent = SHEETS[1][2]; res.textContent = ''; foot.textContent = ''; q.value = '';
     say(msg || 'Sign in with your school APP username and password.', err);
   }
   function showSearch() {
-    login.hidden = true; search.hidden = false; signout.hidden = false; pass.value = '';
-    who.textContent = 'Signed in as ' + session.name + (session.profile ? ' · ' + session.profile : '');
+    login.hidden = true; signout.hidden = false; pass.value = '';
+    who.textContent = $('who2').textContent = 'Signed in as ' + session.name + (session.profile ? ' · ' + session.profile : '');
     q.disabled = true; say('Loading the student list…');
     get('/alumnes').then(function (d) {
       // Keep only what the search needs; everything else in the ERP answer is dropped at once.
       students = (d.alumnes || []).filter(function (a) { return a.estat === 'actiu'; }).map(function (a) {
-        return { id: Number(a.id), name: [txt(a.cognom1), txt(a.cognom2)].filter(Boolean).join(' ') + ', ' + txt(a.nom), year: txt(a.curs), cls: txt(a.classe), fam: Number(a.id_familia) };
+        return { id: Number(a.id), name: [txt(a.cognom1), txt(a.cognom2)].filter(Boolean).join(' ') + ', ' + txt(a.nom), year: txt(a.curs), cls: txt(a.classe), fam: Number(a.id_familia), club: Club.clubOf(txt(a.curs)) };
       }).sort(function (x, y) { return x.name.localeCompare(y.name, 'es'); });
       index = students.map(function (s) { return ' ' + norm(s.name); });
-      q.disabled = false; say('Type at least 3 letters.');
+      q.disabled = false;
       foot.textContent = 'Live from the ERP · ' + students.length + ' active students';
-      q.focus();
+      openSheet(sheet);
     }).catch(problem);
     todaysNotices().catch(function () { /* shown on the cards */ });
   }
@@ -219,7 +254,7 @@ summary .count{margin-left:auto;background:var(--warnbg);color:var(--warn);borde
   function day(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); }
   function todaysNotices() {
     if (!notices || Date.now() - noticesAt > NOTICES_MAX_AGE) {
-      var today = day(new Date());
+      var today = todayIso();
       var asked = notices = get('/notificacions/curs/' + session.year).then(function (d) {
         var by = {};
         ((d && d.notificacions) || []).forEach(function (n) {
@@ -227,7 +262,7 @@ summary .count{margin-left:auto;background:var(--warnbg);color:var(--warn);borde
           if (dates.length ? dates.indexOf(today) < 0 : day(sent) !== today) return;
           var item = {
             type: Number(n.id_notificacions_tipus), typeName: txt((n.notificacions_tipus || {}).en) || 'Other',
-            from: txt(n.origen), reason: n.motiu ? txt((n.motiu_txt || {}).en) : '', msg: txt(n.missatge),
+            from: txt(n.origen), motive: Number(n.motiu) || 0, reason: n.motiu ? txt((n.motiu_txt || {}).en) : '', msg: txt(n.missatge),
             sent: sent, sentToday: day(sent) === today, otherDays: dates.filter(function (x) { return x !== today; })
           };
           (n.ids_alumnes || []).forEach(function (id) { (by[id] = by[id] || []).push(item); });
@@ -293,14 +328,17 @@ summary .count{margin-left:auto;background:var(--warnbg);color:var(--warn);borde
     var c = el('div', 'card');
     c.appendChild(el('div', 'child', s.name));
     c.appendChild(el('div', 'year', s.year + ' · ' + s.cls));
+    people(c, f);
+    c.appendChild(noticesFor(s));
+    return c;
+  }
+  function people(c, f) {
     c.appendChild(el('h2', '', 'Parents / guardians'));
     if (f.parents.length) f.parents.forEach(function (x) { c.appendChild(person(x)); });
     else c.appendChild(el('div', 'note', 'No parents on record: ask the school office.'));
     c.appendChild(el('h2', '', 'Authorised to collect (' + f.authorised.length + ')'));
     if (f.authorised.length) f.authorised.forEach(function (x) { c.appendChild(person(x)); });
     else c.appendChild(el('div', 'note', 'Nobody else is authorised: only the parents / guardians may collect this child.'));
-    c.appendChild(noticesFor(s));
-    return c;
   }
   function find() {
     var tokens = norm(q.value).split(' ').filter(Boolean), mine = ++seq;
@@ -318,9 +356,207 @@ summary .count{margin-left:auto;background:var(--warnbg);color:var(--warn);borde
     }).catch(function (why) { if (mine === seq) problem(why); });
   }
 
+  // ---- Afternoon club: who do we expect today.
+  // <club-model> Pure sums over what the ERP returns: no page, no network. Kept apart so it can be checked on its own.
+  var Club = (function () {
+    // A child is listed by name when the chance of coming is at least LISTED. The weights were fitted on the
+    // attendance of September and October 2026 and checked on November 2026: 76% of the listed children came.
+    // habit = how often the child came on this weekday; own = has an activity today; sibling = a sibling has one.
+    var W = { base: 0.23, habit: 0.83, own: -1.06, sibling: 0.2 }, LISTED = 0.5;
+    var TOLD = 0.75;                             // share of the children confirmed by a notification who did come
+    var MIN_CHILDREN = 10;                       // fewer children than this on a date: not a normal school day
+    var DAYS = ['dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres'];
+    var STAYS = [2, 9], ABSENT = [1, 5, 13];     // notification types: Collection and Bus; Absent (family, teacher, admin)
+    var NOT_ILLNESS = [12, 13, 14, 15];          // absence reasons: medical appointment, other, late, leaves early
+    var RE_CLUB = /after\s?noon|after\s?club|\bafter\b|acogida|acollida|se queda|es queda|\bstay/i;
+    var RE_NO = /\bno\b|\bnot\b|n['’]t\b|\bsin\b|\bsense\b|\btampoco\b|\btampoc\b/i;
+
+    function weekday(iso) { return (new Date(String(iso).slice(0, 10) + 'T12:00:00Z').getUTCDay() + 6) % 7; }   // Monday = 0
+    // Two clubs: Primary is Year 3 to Year 6, Little ones is everyone younger. Year 7 and above have no list.
+    function clubOf(year) {
+      var m = /^year\s*(\d+)$/i.exec(String(year).trim());
+      if (!m) return 'little';
+      return Number(m[1]) <= 2 ? 'little' : Number(m[1]) <= 6 ? 'primary' : null;
+    }
+    // history: one row per child and afternoon they were at the club. Only this school year, before today.
+    function build(history, activities, orders, today) {
+      var y = Number(today.slice(0, 4)), start = (Number(today.slice(5, 7)) >= 9 ? y : y - 1) + '-09-01';
+      var att = {}, perDay = {}, on = {}, act = {};
+      history.forEach(function (r) {
+        var d = String(r.puntual_data || '').slice(0, 10), id = Number(r.id_alumne);
+        if (r.tipus !== 'tarda' || d < start || d >= today) return;
+        att[id] = att[id] || {};
+        if (!att[id][d]) { att[id][d] = 1; perDay[d] = (perDay[d] || 0) + 1; }
+      });
+      var days = Object.keys(perDay).filter(function (d) { return perDay[d] >= MIN_CHILDREN && weekday(d) < 5; }).sort();
+      activities.forEach(function (e) {
+        if ((e.fini && String(e.fini).slice(0, 10) > today) || (e.ffin && String(e.ffin).slice(0, 10) < today)) return;
+        on[e.id] = DAYS.map(function (k) { return Number(e[k]) === 1; });
+      });
+      orders.forEach(function (o) {
+        var w = on[o.id_extraescolar], id = Number(o.id_alumne);
+        if (!w) return;
+        act[id] = act[id] || [false, false, false, false, false];
+        w.forEach(function (yes, i) { if (yes) act[id][i] = true; });
+      });
+      return { att: att, days: days, act: act };
+    }
+    // For every child of a club: chance of coming today and the facts behind it.
+    function expect(students, m, today) {
+      var w = weekday(today), out = {}, busy = {};
+      if (w > 4) return out;
+      var same = m.days.filter(function (d) { return weekday(d) === w; }), last = same.slice(-10);
+      students.forEach(function (s) { if ((m.act[s.id] || [])[w]) busy[s.fam] = (busy[s.fam] || 0) + 1; });
+      students.forEach(function (s) {
+        if (!s.club) return;
+        var a = m.att[s.id] || {}, all = 0, wd = 0;
+        m.days.forEach(function (d) { if (a[d]) all++; });
+        same.forEach(function (d) { if (a[d]) wd++; });
+        // Few weeks of history say little: the weekday rate leans on the child's overall rate until there are more.
+        var allRate = (all + 0.5) / (m.days.length + 5), rate = (wd + 2 * allRate) / (same.length + 2);
+        var own = !!(m.act[s.id] || [])[w], sibling = (busy[s.fam] || 0) - (own ? 1 : 0) > 0;
+        var z = W.base + W.habit * Math.log(rate / (1 - rate)) + (own ? W.own : 0) + (sibling ? W.sibling : 0);
+        out[s.id] = { p: 1 / (1 + Math.exp(-z)), came: last.filter(function (d) { return a[d]; }).length, of: last.length, own: own, sibling: sibling };
+      });
+      return out;
+    }
+    // What today's notifications say about one child: 'told' (stays at the club), 'out' (not coming), 'check' or ''.
+    // Deliberately cautious: only the two clear cases decide; anything else is left for the monitor to read.
+    function verdict(list) {
+      var told = false, out = false;
+      list.forEach(function (n) {
+        if (STAYS.indexOf(n.type) >= 0 && RE_CLUB.test(n.msg) && !RE_NO.test(n.msg)) told = true;
+        if (ABSENT.indexOf(n.type) >= 0 && n.motive && NOT_ILLNESS.indexOf(n.motive) < 0) out = true;
+      });
+      return told && out ? 'check' : told ? 'told' : out ? 'out' : list.length ? 'check' : '';
+    }
+    // The three lists of one club, and how many children to expect in all. That total is the sum of every child's
+    // chance, not the length of the lists: some listed children will not come and some unlisted ones will.
+    function lists(kids, exp, by) {
+      var r = { sure: [], think: [], out: [], total: 0 };
+      kids.forEach(function (s) {
+        var e = exp[s.id] || { p: 0, of: 0 }, v = verdict(by[s.id] || []), row = { s: s, e: e, v: v };
+        if (v === 'told') r.sure.push(row);
+        else if (e.p >= LISTED) (v === 'out' ? r.out : r.think).push(row);
+        r.total += v === 'told' ? Math.max(e.p, TOLD) : v === 'out' ? 0 : e.p;
+      });
+      return r;
+    }
+    return { weekday: weekday, clubOf: clubOf, build: build, expect: expect, verdict: verdict, lists: lists };
+  })();
+  // </club-model>
+
+  var CLUBS = [['little', 'Little ones', 'up to Year 2'], ['primary', 'Primary', 'Year 3 to Year 6']];
+  var SHEETS = [['club', 'Afternoon club', 'Afternoon club · who do we expect today?'], ['pickup', 'Pickup authorizations', 'Pickups · who can collect this child?']];
+  // On the dev preview only, ?date=2026-11-26 shows the lists as they would have been worked out that morning.
+  var FORCED = /\/dev\//.test(location.pathname) ? (/[?&]date=(\d{4}-\d\d-\d\d)/.exec(location.search) || [])[1] || '' : '';
+  function todayIso() { return FORCED || day(new Date()); }
+  function rows(d) { if (Array.isArray(d)) return d; for (var k in d || {}) if (Array.isArray(d[k])) return d[k]; return []; }
+
+  // Attendance history and activities, asked once per day and session; everything the sums do not need is dropped at once.
+  function clubModel() {
+    var today = todayIso();
+    if (!model || modelDay !== today) {
+      var asked = model = Promise.all([get('/acollidaminuts/comandes/all/' + session.year), get('/extraescolars'), get('/extraescolars/comandes/all/' + session.year)]).then(function (r) {
+        return Club.build(rows(r[0]), rows(r[1]), rows(r[2]), today);
+      });
+      modelDay = today;
+      asked.catch(function () { if (model === asked) model = null; });
+    }
+    return model;
+  }
+  function openSheet(s) {
+    sheet = s; sheets.hidden = false; sheets.textContent = '';
+    SHEETS.forEach(function (x) {
+      var b = el('button', x[0] === s ? 'on' : '', x[1]); b.type = 'button';
+      b.addEventListener('click', function () { openSheet(x[0]); }); sheets.appendChild(b);
+      if (x[0] === s) title.textContent = x[2];
+    });
+    search.hidden = res.hidden = s !== 'pickup'; clubview.hidden = s !== 'club';
+    if (s === 'pickup') { find(); q.focus(); } else { say(''); showClub(); }
+  }
+  function showClub() {
+    var mine = ++cseq, today = todayIso(), noHistory = false;
+    clubs.textContent = '';
+    CLUBS.forEach(function (c) {
+      var b = el('button', c[0] === club ? 'on' : '', c[1]); b.type = 'button';
+      b.addEventListener('click', function () { club = c[0]; pick = ''; showClub(); }); clubs.appendChild(b);
+      if (c[0] === club) fresh.textContent = c[2];
+    });
+    cview.textContent = ''; cview.appendChild(el('div', 'quiet', 'Working out who we expect today…'));
+    // Without permission to read the attendance history the page still shows who the families confirmed.
+    Promise.all([todaysNotices(), clubModel().catch(function (why) { if (why !== 'denied') throw why; noHistory = true; return null; })]).then(function (r) {
+      if (mine !== cseq || sheet !== 'club') return;
+      fresh.textContent += ' · data from ' + new Date().toLocaleTimeString('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }) + (FORCED ? ' · showing ' + FORCED : '');
+      drawClub(r[0], r[1], today, noHistory);
+    }).catch(function (why) { if (mine === cseq) { cview.textContent = ''; problem(why); } });
+  }
+  function drawClub(by, m, today, noHistory) {
+    var kids = students.filter(function (s) { return s.club === club; });
+    var all = Club.lists(kids, m ? Club.expect(students, m, today) : {}, by);
+    var inClass = function (r) { return !pick || r.s.cls === pick; }, byClass = function (a, b) { return a.s.cls.localeCompare(b.s.cls) || a.s.name.localeCompare(b.s.name, 'es'); };
+    var sure = all.sure.filter(inClass).sort(byClass), think = all.think.filter(inClass).sort(byClass), out = all.out.filter(inClass).sort(byClass);
+    var weekdayName = new Date(today + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long' });
+    cview.textContent = '';
+    if (noHistory) cview.appendChild(el('div', 'note', 'Your APP account cannot read the club attendance, so only the children confirmed by their families are listed. Ask ICT.'));
+    else if (Club.weekday(today) > 4) cview.appendChild(el('div', 'note', 'No school today.'));
+    else if (m && !m.days.length) cview.appendChild(el('div', 'note', 'No club attendance recorded yet this school year: nothing to go by.'));
+
+    // Class filter first: it narrows the three lists below.
+    var chips = el('div', 'chips'), classes = [], coming = all.sure.concat(all.think);
+    kids.forEach(function (s) { if (classes.indexOf(s.cls) < 0) classes.push(s.cls); });
+    [''].concat(classes.sort()).forEach(function (c) {
+      var b = el('button', c === pick ? 'on' : '', (c || 'All classes') + ' '); b.type = 'button';
+      b.appendChild(el('b', '', String(coming.filter(function (r) { return !c || r.s.cls === c; }).length)));
+      b.addEventListener('click', function () { pick = c; drawClub(by, m, today, noHistory); });
+      chips.appendChild(b);
+    });
+    cview.appendChild(chips);
+    var total = el('div', 'total'), named = sure.length + think.length;
+    var exact = pick || noHistory;   // a class, or no history to estimate from: just count the names
+    total.appendChild(el('b', '', exact ? String(named) : 'about ' + Math.round(all.total)));
+    total.appendChild(el('span', '', exact ? 'listed by name' + (pick ? ' in ' + pick : '') : 'expected today · ' + named + ' listed by name'));
+    cview.appendChild(total);
+
+    function block(name, cls, list, empty, gone) {
+      var c = el('div', 'card' + cls);
+      cview.appendChild(el('h2', cls, name + ' (' + list.length + ')'));
+      if (list.length) list.forEach(function (r) { c.appendChild(kidRow(r, gone, weekdayName)); }); else c.appendChild(el('div', 'quiet', empty));
+      cview.appendChild(c);
+    }
+    block('Confirmed today', ' sure', sure, 'No family has confirmed for today yet.');
+    block('We think they will come', '', think, 'Nobody expected from past weeks.');
+    block('Not coming', '', out, 'No regular has been reported ill today.', true);
+  }
+  // One line per child. A tap opens, in place: why we expect them, today's notifications and who can collect.
+  function kidRow(r, gone, weekdayName) {
+    var s = r.s, row = el('div', 'kid'), top = el('div', 'ktop'), more = el('div'), chev = el('span', 'chev', '+'), loaded = false;
+    more.hidden = true;
+    top.appendChild(el('span', 'kname' + (gone ? ' gone' : ''), s.name));
+    top.appendChild(el('span', 'year', s.cls));
+    if (r.v === 'check') top.appendChild(el('span', 'tag', 'Check'));
+    top.appendChild(chev);
+    top.addEventListener('click', function () {
+      more.hidden = !more.hidden; chev.textContent = more.hidden ? '+' : '−';
+      if (loaded || more.hidden) return;
+      loaded = true; more.textContent = '';
+      if (r.e.of) more.appendChild(el('div', 'quiet', 'Came ' + r.e.came + ' of the last ' + r.e.of + ' ' + weekdayName + 's' +
+        (r.e.own ? ' · has an activity today' : '') + (r.e.sibling ? ' · a sibling has an activity today' : '')));
+      more.appendChild(noticesFor(s));
+      var who = el('div'); who.appendChild(el('div', 'quiet', 'Loading contacts…')); more.appendChild(who);
+      family(s.fam).then(function (f) { who.textContent = ''; people(who, f); }, function (why) {
+        if (why === 'session') { problem(why); return; }
+        loaded = false; who.firstChild.className = 'note'; who.firstChild.textContent = 'Could not load the contacts. Close and open again to retry.';
+      });
+    });
+    row.appendChild(top); row.appendChild(more);
+    return row;
+  }
+
   login.addEventListener('submit', function (e) { e.preventDefault(); if (user.value.trim() && pass.value) signIn(user.value.trim(), pass.value); });
   q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(find, 350); });
   signout.addEventListener('click', function () { showLogin(); user.focus(); });
+  $('refresh').addEventListener('click', function () { notices = null; showClub(); });
 
   if (/\/dev\//.test(location.pathname)) $('devbanner').hidden = false;
   if (!window.crypto || !crypto.subtle) { say('This browser cannot sign in. Use an up-to-date Chrome or Safari.', true); return; }
