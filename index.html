@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <title>BSCD Pickups</title>
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--ink:#16202b;--mut:#5d6b7a;--line:#dfe3e8;--warn:#8a4b00;--warnbg:#fff1d6;--acc:#0b4f8a;--err:#a11b1b;--ok:#1d6b3a}
-@media (prefers-color-scheme:dark){:root{--bg:#11161c;--card:#1a222b;--ink:#eef2f6;--mut:#9aa7b4;--line:#2c3742;--warn:#ffcf7a;--warnbg:#3a2b0c;--acc:#8cc4ff;--err:#ff9a9a;--ok:#8fd9a8}}
+:root{--bg:#f4f5f7;--card:#fff;--ink:#16202b;--mut:#5d6b7a;--line:#dfe3e8;--warn:#8a4b00;--warnbg:#fff1d6;--acc:#0b4f8a;--err:#a11b1b;--ok:#1d6b3a;--accbg:#e6f0fa}
+@media (prefers-color-scheme:dark){:root{--bg:#11161c;--card:#1a222b;--ink:#eef2f6;--mut:#9aa7b4;--line:#2c3742;--warn:#ffcf7a;--warnbg:#3a2b0c;--acc:#8cc4ff;--err:#ff9a9a;--ok:#8fd9a8;--accbg:#13283c}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:640px;margin:0 auto;padding:16px}
@@ -63,6 +63,11 @@ h2.sure{color:var(--ok)}
 .card.sure{border:2px solid var(--ok)}
 .kid{border-top:1px solid var(--line)}
 .kid:first-child{border-top:0}
+/* The child being looked at stands out from the list: a ring in the accent colour, like the green one of Confirmed today. */
+.kid.open{background:var(--accbg);box-shadow:0 0 0 2px var(--acc);border-radius:12px;border-top-color:transparent;margin:8px -8px;padding:0 8px 8px}
+.kid.open+.kid{border-top-color:transparent}
+.kid.open .kname{font-size:19px;color:var(--acc)}
+.kid.open .n{background:var(--card)}
 .ktop{display:flex;align-items:baseline;gap:8px;padding:11px 0;cursor:pointer}
 .kname{flex:1;font-weight:600}
 .kname.gone{text-decoration:line-through;color:var(--mut);font-weight:400}
@@ -569,6 +574,7 @@ h2.sure{color:var(--ok)}
     top.appendChild(chev);
     top.addEventListener('click', function () {
       more.hidden = !more.hidden; chev.textContent = more.hidden ? '+' : '−';
+      row.className = more.hidden ? 'kid' : 'kid open';
       if (loaded || more.hidden) return;
       loaded = true; more.textContent = '';
       if (r.e.of) more.appendChild(el('div', 'quiet', 'Came ' + r.e.came + ' of the last ' + r.e.of + ' ' + weekdayName + 's' +
