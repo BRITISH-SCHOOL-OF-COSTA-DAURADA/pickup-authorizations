@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>PROTOTYPE · Two sheets</title>
+<!--
+  PROTOTYPE, THROWAWAY. Not part of the site: publish.yml only copies index.html and manual.html.
+  Question: how do the two blocks sit together, like two sheets of a spreadsheet:
+  "Afternoon club" (the view chosen in prototype-afterclub.html, variant D) and "Pickup authorizations" (today's search)?
+  Plan: two variants of where the sheet tabs go, ?variant=S (bottom, spreadsheet style) or T (top).
+  ?sheet=club|pickup picks the sheet. All names and messages are invented. No sign-in, no ERP calls.
+-->
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#16202b;--mut:#5d6b7a;--line:#dfe3e8;--warn:#8a4b00;--warnbg:#fff1d6;--acc:#0b4f8a;--err:#a11b1b;--ok:#1d6b3a;--okbg:#e2f3e7;--errbg:#fde4e4;--accbg:#e1edf8}
+@media (prefers-color-scheme:dark){:root{--bg:#11161c;--card:#1a222b;--ink:#eef2f6;--mut:#9aa7b4;--line:#2c3742;--warn:#ffcf7a;--warnbg:#3a2b0c;--acc:#8cc4ff;--err:#ff9a9a;--ok:#8fd9a8;--okbg:#143021;--errbg:#3a1616;--accbg:#12293d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 96px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+h1{font-size:20px;margin:4px 0 12px}
+h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:18px 2px 6px}
+button{font:inherit;border:0;border-radius:12px;padding:14px;background:var(--acc);color:var(--bg);font-weight:600;cursor:pointer}
+button.link{background:none;color:var(--mut);padding:4px;font-weight:400;font-size:14px;text-decoration:underline;white-space:nowrap}
+.banner{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.mut{color:var(--mut);font-size:14px}
+.n{background:var(--bg);border-radius:10px;padding:10px;margin:6px 0 2px}
+.nmeta{font-size:13px;color:var(--mut)}
+.nmsg{margin:3px 0;overflow-wrap:anywhere}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:13px;font-weight:600;white-space:nowrap}
+.tag.out{background:var(--errbg);color:var(--err)}
+.tag.told{background:var(--okbg);color:var(--ok)}
+.tag.change{background:var(--accbg);color:var(--acc)}
+.tag.review{background:var(--warnbg);color:var(--warn)}
+.clubs{display:flex;gap:6px;background:var(--line);border-radius:12px;padding:4px;margin-bottom:8px}
+.clubs button{flex:1;padding:9px;background:none;color:var(--mut);font-weight:600;border-radius:9px}
+.clubs button.on{background:var(--card);color:var(--ink)}
+.fresh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--mut);margin:0 2px 4px}
+.name{font-weight:600}
+.name.gone{text-decoration:line-through;color:var(--mut);font-weight:400}
+.tap{cursor:pointer}
+[hidden]{display:none!important}
+
+/* Variant A · three blocks */
+.a-row{padding:10px 0;border-top:1px solid var(--line)}
+.a-row:first-of-type{border-top:0}
+.a-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.a-count{display:flex;align-items:baseline;gap:10px}
+.a-count b{font-size:34px;line-height:1}
+
+/* Variant B · class register */
+.b-jump{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;position:sticky;top:0;background:var(--bg);z-index:1}
+.b-jump a{flex:none;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px}
+.b-jump a b{color:var(--acc)}
+.b-head{display:flex;justify-content:space-between;align-items:baseline}
+.b-head .big{font-size:22px;font-weight:700}
+.b-kid{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.b-dot{flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px;background:var(--ok)}
+.b-dot.out{background:none;border:2px solid var(--err)}
+.b-dot.review{background:var(--warn)}
+.b-dot.change{background:var(--acc)}
+.b-kid details{flex:1}
+.b-kid summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.b-kid summary::-webkit-details-marker{display:none}
+
+/* Variant D · register + notices + contacts */
+.d-sum{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.d-kid{padding:11px 0;border-top:1px solid var(--line);cursor:pointer}
+.d-top{display:flex;align-items:baseline;gap:8px}
+.d-top .name{flex:1}
+.d-chev{color:var(--mut);font-size:20px;line-height:1;width:16px;text-align:center}
+.d-more{padding:2px 0 4px}
+.d-h{font-size:13px;margin-top:22px}
+.d-h.d-sure{color:var(--ok);border:0}
+.b-jump a.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.b-jump a.on b{color:var(--bg)}
+.d-total{margin:6px 2px 0}
+.d-top .mut{white-space:nowrap}
+.d-sure{border:2px solid var(--ok)}
+.d-kid:first-child{border-top:0}
+.tag.habit{background:var(--bg);color:var(--mut);border:1px solid var(--line)}
+
+/* Variant C · attention first */
+.c-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.c-tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.c-tile b{display:block;font-size:30px;line-height:1.1}
+.c-tile span{font-size:13px;color:var(--mut)}
+.c-tile.review b{color:var(--warn)}
+.c-tile.out b{color:var(--err)}
+.c-item{border-left:5px solid var(--line);border-radius:14px}
+.c-item.review{border-left-color:var(--warn)}
+.c-item.out{border-left-color:var(--err)}
+.c-item.told{border-left-color:var(--ok)}
+.c-item.change{border-left-color:var(--acc)}
+.c-item .nmsg{font-size:17px}
+.c-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;padding-top:8px}
+.c-grid div{padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.c-usual summary{cursor:pointer;font-weight:600;display:flex;justify-content:space-between}
+
+/* Child sheet (shared stub) */
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+#sheet .card{width:100%;max-width:640px;margin:0;border-radius:18px 18px 0 0;max-height:85vh;overflow:auto;padding-bottom:90px}
+.p{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.p a{color:var(--acc);text-decoration:none;white-space:nowrap}
+
+/* Two sheets */
+input{width:100%;font-size:20px;padding:14px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+input:focus{outline:none;border-color:var(--acc)}
+.child{font-size:19px;font-weight:700}
+main{padding-bottom:160px}
+.sheets.top{display:flex;border-bottom:2px solid var(--line);margin:0 0 14px}
+.sheets.top button{flex:1;background:none;color:var(--mut);border-radius:0;padding:12px 6px;border-bottom:3px solid transparent;margin-bottom:-2px}
+.sheets.top button.on{color:var(--acc);border-bottom-color:var(--acc)}
+.sheets.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;background:var(--bg);border-top:2px solid var(--line);z-index:4;padding:0 8px calc(8px + env(safe-area-inset-bottom))}
+.sheets.bottom button{flex:1;max-width:300px;background:var(--line);color:var(--mut);border-radius:0 0 12px 12px;padding:12px 6px;margin-top:-2px;border-top:2px solid var(--line)}
+.sheets.bottom button.on{background:var(--card);color:var(--acc);border-top-color:var(--card);box-shadow:0 2px 0 var(--acc) inset, 0 1px 4px rgba(0,0,0,.15)}
+body.shell-S #proto{bottom:78px}
+
+/* Prototype switcher: deliberately not part of the design */
+#proto{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#111;color:#fff;border-radius:999px;padding:5px;box-shadow:0 6px 24px rgba(0,0,0,.4);z-index:9;font-size:14px}
+#proto button{background:#333;color:#fff;border-radius:999px;width:38px;height:38px;padding:0;font-size:18px}
+#proto span{padding:0 10px;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<div class="banner">PROTOTYPE · invented names and messages · not connected to the APP</div>
+<header><h1 id="title"></h1><button class="link">Sign out</button></header>
+<nav class="sheets top" id="tabsTop" hidden></nav>
+<div id="clubview">
+  <div class="clubs" id="clubs"></div>
+  <div class="fresh"><span id="fresh"></span><button class="link" id="refresh">Refresh</button></div>
+  <div id="view"></div>
+</div>
+<div id="pickview" hidden>
+  <input id="q" type="search" placeholder="Student's first name or surname" autocomplete="off">
+  <div id="status" class="mut" style="margin:10px 2px"></div>
+  <div id="res"></div>
+</div>
+</main>
+<nav class="sheets bottom" id="tabsBottom" hidden></nav>
+<div id="proto"><button id="prev" aria-label="Previous variant">&larr;</button><span id="vlabel"></span><button id="next" aria-label="Next variant">&rarr;</button></div>
+<script>
+(function () {
+  'use strict';
+
+  // ---- Invented data. status: usual | out | change | review | told (not a regular, staying today)
+  function k(name, year, cls, status, notice) { return { name: name, year: year, cls: cls, status: status || 'usual', notice: notice || null }; }
+  function nt(type, at, from, msg) { return { type: type, at: at, from: from, msg: msg }; }
+  var CLUBS = [
+    { id: 'little', name: 'Little ones', sub: 'up to Nursery', occasional: '2–4', kids: [
+      k('Arnau Pons, Jana', 'Nursery', 'Nursery A'),
+      k('Bosch Ferrer, Leo', 'Nursery', 'Nursery A'),
+      k('Castell Roig, Emma', 'Nursery', 'Nursery B', 'out', nt('Absent / Late', '08:12', 'Marta Roig (mother)', 'Emma está con fiebre, hoy no irá al cole.')),
+      k('Duran Mas, Nil', 'Nursery', 'Nursery B'),
+      k('Esteve Lloret, Ona', 'Pre-Nursery', 'Pre-Nursery A'),
+      k('Font Serra, Biel', 'Pre-Nursery', 'Pre-Nursery A', 'review', nt('Collection', '14:40', 'Pau Font (father)', 'Avui potser el recull l\'àvia, us ho confirmo.')),
+      k('Garriga Vila, Aina', 'Toddlers', 'Toddlers A'),
+      k('Hill, Oliver', 'Nursery', 'Nursery A', 'told', nt('Collection', '13:05', 'Sarah Hill (mother)', 'Oliver will stay at afternoon club today, I will collect him at 16:45.'))
+    ] },
+    { id: 'primary', name: 'Primary', sub: 'Reception to Year 6', occasional: '8–12', kids: [
+      k('Alonso Prat, Hugo', 'Reception', 'Rec A'),
+      k('Benet Coll, Laia', 'Reception', 'Rec A'),
+      k('Carter, Mia', 'Reception', 'Rec B', 'told', nt('Collection', '12:20', 'Emily Carter (mother)', 'Mia stays at afternoon club today please. Dad collects at 17:00.')),
+      k('Casals Riba, Pol', 'Year 1', 'Y1 A'),
+      k('Domingo Vera, Carla', 'Year 1', 'Y1 A', 'out', nt('Collection', '15:02', 'Ana Vera (mother)', 'Hoy recojo a Carla a las 15:50 en la puerta, no se queda al club.')),
+      k('Espinosa Gil, Marc', 'Year 1', 'Y1 B'),
+      k('Ferran Soto, Noa', 'Year 2', 'Y2 A'),
+      k('Gomez Ruiz, Daniel', 'Year 2', 'Y2 A', 'change', nt('Collection', '11:47', 'Rosa Ruiz (mother)', 'Hoy recoge a Daniel su tío Javier Ruiz sobre las 16:30.')),
+      k('Grau Marti, Julia', 'Year 2', 'Y2 B'),
+      k('Herrera Sanz, Leo', 'Year 2', 'Y2 B'),
+      k('Ibarra Costa, Vera', 'Year 3', 'Y3 A'),
+      k('Jones, Thomas', 'Year 3', 'Y3 A', 'review', nt('Bus', '14:15', 'David Jones (father)', 'Thomas might go home on the bus today, depends on football. Will let you know.')),
+      k('Llopis Camps, Eric', 'Year 3', 'Y3 A'),
+      k('Marin Pascual, Sara', 'Year 3', 'Y3 B'),
+      k('Molina Rey, Bruno', 'Year 3', 'Y3 B', 'out', nt('Absent / Late', '07:55', 'Luis Molina (father)', 'Bruno no va hoy, tiene médico toda la tarde.')),
+      k('Navarro Pla, Clara', 'Year 4', 'Y4 A'),
+      k('Oliva Torres, Izan', 'Year 4', 'Y4 A'),
+      k('Pujol Sala, Martina', 'Year 4', 'Y4 B', 'told', nt('Bus', '13:38', 'Nuria Sala (mother)', 'Avui la Martina no agafa el bus, es queda a l\'afternoon club fins les 17h.')),
+      k('Quintana Vidal, Alex', 'Year 4', 'Y4 B'),
+      k('Ramos Diaz, Lucia', 'Year 5', 'Y5 A'),
+      k('Roca Bosch, Jan', 'Year 5', 'Y5 A', 'review', nt('Other', '14:58', 'Marta Bosch (mother)', 'El Jan té dentista a les 5, ja us dic si passo abans.')),
+      k('Sanchez Mora, Irene', 'Year 5', 'Y5 B'),
+      k('Smith, Chloe', 'Year 5', 'Y5 B', 'told', nt('Collection', '10:10', 'Rachel Smith (mother)', 'Chloe to afternoon club today and tomorrow please.')),
+      k('Tapia Llorens, Adria', 'Year 6', 'Y6 A'),
+      k('Vidal Ortega, Paula', 'Year 6', 'Y6 A', 'out', nt('Collection', '15:21', 'Jordi Vidal (father)', 'Paula marxa amb la mare de la Irene avui, no va al club.')),
+      k('Xifre Bonet, Oriol', 'Year 6', 'Y6 B'),
+      k('Zamora Pena, Elsa', 'Year 6', 'Y6 B', 'change', nt('Collection', '09:30', 'Elena Pena (mother)', 'Elsa se queda como siempre pero hoy la recojo antes, a las 16:15.'))
+    ] }
+  ];
+  // Club split: Primary club is Year 3 to Year 6; every younger child goes to Little ones.
+  (function () {
+    var big = /^Year [3-6]$/, all = CLUBS[0].kids.concat(CLUBS[1].kids);
+    CLUBS[0].kids = all.filter(function (x) { return !big.test(x.year); }); CLUBS[0].sub = 'up to Year 2'; CLUBS[0].occasional = '5–8';
+    CLUBS[1].kids = all.filter(function (x) { return big.test(x.year); }); CLUBS[1].sub = 'Year 3 to Year 6'; CLUBS[1].occasional = '6–9';
+  })();
+  // Invented contacts, same shape as the real Pickups card: [name, phone, ID].
+  var FIRST = ['Marta', 'Jordi', 'Laura', 'David', 'Anna', 'Carlos', 'Sarah', 'Pau', 'Elena', 'Marc'];
+  function contacts(x) {
+    var i = x.name.length + x.cls.length, sur = x.name.split(',')[0].split(' '), ph = function (n) { return '600 000 ' + String(100 + (i * 7 + n) % 900); };
+    var id = function (n) { return String(40000000 + i * 1111 + n).slice(0, 8) + 'XYZ'.charAt(n % 3); };
+    var parents = [[FIRST[i % 10] + ' ' + sur[0], ph(1), id(1)], [FIRST[(i + 3) % 10] + ' ' + (sur[1] || sur[0]), ph(2), id(2)]];
+    var auth = [[FIRST[(i + 5) % 10] + ' ' + sur[0] + ' (grandparent)', ph(3), id(3)], [FIRST[(i + 7) % 10] + ' ' + (sur[1] || sur[0]) + ' (aunt/uncle)', ph(4), '']].slice(0, i % 3);
+    return { parents: parents, authorised: auth };
+  }
+  var TAGS = { out: 'Not coming', told: 'Staying today', change: 'Coming · change', review: 'Check' };
+  var VARIANTS = [['S', 'Sheets at the bottom'], ['T', 'Tabs on top']];
+
+  var view = document.getElementById('view'), club = CLUBS[1], loadedAt = new Date();
+  function h(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+  function add(p) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) p.appendChild(arguments[i]); return p; }
+  function is(s) { return function (x) { return x.status === s; }; }
+  function coming(x) { return x.status !== 'out'; }
+  function notice(x) {
+    if (!x.notice) return null;
+    return add(h('div', 'n'), h('div', 'nmeta', x.notice.at + ' · ' + x.notice.type + ' · ' + x.notice.from), h('div', 'nmsg', x.notice.msg));
+  }
+  function tag(x) { return TAGS[x.status] ? h('span', 'tag ' + x.status, TAGS[x.status]) : null; }
+  function nameEl(x) { var e = h('span', 'name tap' + (x.status === 'out' ? ' gone' : ''), x.name); e.onclick = function (ev) { ev.preventDefault(); sheet(x); }; return e; }
+
+  // ---- Variant D · certainty first: confirmed by families, then expected from habit by class (B), notices always readable (A); a tap on the child
+  // opens in place the contacts of the real Pickups card: parents, authorised people, IDs and phones.
+  function person(p) {
+    var row = h('div', 'p'), a = h('a', '', p[1]); a.href = 'tel:' + p[1].replace(/\s/g, ''); a.onclick = function (e) { e.stopPropagation(); };
+    return add(row, add(h('div'), h('b', '', p[0]), h('div', 'mut', p[2] ? 'ID: ' + p[2] : 'No ID on record')), a);
+  }
+  function variantD() {
+    var pick = club.filter || null, shown = club.kids.filter(function (x) { return !pick || x.cls === pick; });
+    var n = function (s) { return shown.filter(is(s)); };
+    var sure = n('told').concat(n('change')), habit = n('usual').concat(n('review')), out = n('out');
+    // Invented reason for "we think so": in the real page it comes from the attendance history.
+    function why(x) {
+      var i = x.name.length + x.cls.length;
+      return 'Came ' + (7 + i % 4) + ' of the last 10 Thursdays' + (i % 5 === 0 ? ' · sibling at an activity today' : '');
+    }
+    // One line per child. A tap opens, in place: today's notifications, parents and authorised people.
+    function kid(x, reason) {
+      var row = h('div', 'd-kid'), more = h('div', 'd-more'), chev = h('span', 'd-chev', '+'), f = contacts(x);
+      more.hidden = true;
+      if (reason) add(more, h('div', 'mut', reason));
+      add(more, h('h2', '', "Today's notifications (" + (x.notice ? 1 : 0) + ')'), notice(x) || h('div', 'mut', 'None for today.'));
+      add(more, h('h2', '', 'Parents / guardians')); f.parents.forEach(function (p) { add(more, person(p)); });
+      add(more, h('h2', '', 'Authorised to collect (' + f.authorised.length + ')'));
+      if (f.authorised.length) f.authorised.forEach(function (p) { add(more, person(p)); });
+      else add(more, h('div', 'n', 'Nobody else is authorised: only the parents / guardians may collect this child.'));
+      row.onclick = function () { more.hidden = !more.hidden; chev.textContent = more.hidden ? '+' : '−'; };
+      return add(row, add(h('div', 'd-top'), h('span', 'name' + (x.status === 'out' ? ' gone' : ''), x.name), h('span', 'mut', x.cls), tag(x), chev), more);
+    }
+    function block(title, cls, list, empty, reason) {
+      var c = h('div', 'card ' + cls);
+      if (list.length) list.forEach(function (x) { add(c, kid(x, reason && why(x))); }); else add(c, h('div', 'mut', empty));
+      add(view, h('h2', 'd-h ' + cls, title + ' (' + list.length + ')'), c);
+    }
+
+    // Class filter, first thing on the page: it narrows the three lists below.
+    var classes = [], bar = h('div', 'b-jump');
+    club.kids.forEach(function (x) { if (classes.indexOf(x.cls) < 0) classes.push(x.cls); });
+    [null].concat(classes).forEach(function (c) {
+      var a = h('a', c === pick ? 'on' : '', (c || 'All classes') + ' ');
+      add(a, h('b', '', String(club.kids.filter(function (x) { return coming(x) && (!c || x.cls === c); }).length)));
+      a.href = '#'; a.onclick = function (e) { e.preventDefault(); club.filter = c; render(); };
+      add(bar, a);
+    });
+    add(view, bar);
+    add(view, add(h('div', 'a-count d-total'), h('b', '', String(sure.length + habit.length)), h('span', 'mut', 'expected by name' + (pick ? ' in ' + pick : ' · about ' + club.occasional + ' more may turn up'))));
+
+    block('Confirmed today', 'd-sure', sure, 'No family has confirmed for today yet.');
+    block('We think they will come', '', habit, 'Nobody expected from past weeks.', true);
+    block('Not coming', '', out, 'No family has said their child is not coming.');
+  }
+
+  // ---- Pickup sheet: stand-in for the existing search in index.html, same card layout, invented data.
+  var ALL = CLUBS[0].kids.concat(CLUBS[1].kids), q = document.getElementById('q'), res = document.getElementById('res'), say = document.getElementById('status');
+  function find() {
+    var t = (q.value || '').trim().toLowerCase(); res.textContent = '';
+    if (t.length < 3) { say.textContent = 'Type at least 3 letters. (Try "mar" or "jones".)'; return; }
+    var found = ALL.filter(function (x) { return x.name.toLowerCase().indexOf(t) >= 0; });
+    say.textContent = found.length ? found.length + (found.length === 1 ? ' student' : ' students') : 'No active student matches. Check the spelling or try the surname only.';
+    found.slice(0, 8).forEach(function (x) {
+      var c = h('div', 'card'), f = contacts(x);
+      add(c, h('div', 'child', x.name), h('div', 'mut', x.year + ' · ' + x.cls), h('h2', '', 'Parents / guardians'));
+      f.parents.forEach(function (p) { add(c, person(p)); });
+      add(c, h('h2', '', 'Authorised to collect (' + f.authorised.length + ')'));
+      if (f.authorised.length) f.authorised.forEach(function (p) { add(c, person(p)); });
+      else add(c, h('div', 'n', 'Nobody else is authorised: only the parents / guardians may collect this child.'));
+      add(c, h('h2', '', "Today's notifications (" + (x.notice ? 1 : 0) + ')'), notice(x) || h('div', 'mut', 'None for today.'));
+      add(res, c);
+    });
+  }
+  q.addEventListener('input', find);
+
+  // ---- Shell: two sheets (like two tabs of a spreadsheet), and where those tabs sit is the variant.
+  var SHEETS = [['club', 'Afternoon club'], ['pickup', 'Pickup authorizations']];
+  var url = new URLSearchParams(location.search);
+  var state = { variant: (url.get('variant') || 'S').toUpperCase(), sheet: url.get('sheet') === 'pickup' ? 'pickup' : 'club' };
+  if (!VARIANTS.some(function (x) { return x[0] === state.variant; })) state.variant = 'S';
+  function go(key, value) {
+    state[key] = value;
+    try { var u = new URL(location.href); u.searchParams.set(key, value); history.replaceState(null, '', u); } catch (e) { /* file:// in some browsers: keep it in memory */ }
+    render(); window.scrollTo(0, 0);
+  }
+  function render() {
+    var v = state.variant, s = state.sheet;
+    document.body.className = 'shell-' + v;
+    [['tabsTop', 'T'], ['tabsBottom', 'S']].forEach(function (t) {
+      var bar = document.getElementById(t[0]); bar.textContent = ''; bar.hidden = t[1] !== v;
+      SHEETS.forEach(function (x) { var b = h('button', x[0] === s ? 'on' : '', x[1]); b.onclick = function () { go('sheet', x[0]); }; add(bar, b); });
+    });
+    document.getElementById('title').textContent = s === 'club' ? 'Afternoon club · who do we expect today?' : 'Pickups · who can collect this child?';
+    document.getElementById('clubview').hidden = s !== 'club';
+    document.getElementById('pickview').hidden = s !== 'pickup';
+    if (s === 'club') {
+      var tabs = document.getElementById('clubs'); tabs.textContent = '';
+      CLUBS.forEach(function (c) { var b = h('button', c === club ? 'on' : '', c.name); b.title = c.sub; b.onclick = function () { club = c; render(); }; add(tabs, b); });
+      document.getElementById('fresh').textContent = club.sub + ' · data from ' + loadedAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      view.textContent = ''; variantD();
+    } else find();
+    document.getElementById('vlabel').textContent = v + ' · ' + VARIANTS.filter(function (x) { return x[0] === v; })[0][1];
+  }
+  function cycle(step) { var keys = VARIANTS.map(function (x) { return x[0]; }); go('variant', keys[(keys.indexOf(state.variant) + step + keys.length) % keys.length]); }
+  document.getElementById('prev').onclick = function () { cycle(-1); };
+  document.getElementById('next').onclick = function () { cycle(1); };
+  document.getElementById('refresh').onclick = function () { loadedAt = new Date(); render(); };
+  document.addEventListener('keydown', function (e) {
+    if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
