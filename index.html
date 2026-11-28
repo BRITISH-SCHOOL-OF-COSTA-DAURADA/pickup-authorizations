@@ -218,6 +218,7 @@ h2.sure{color:var(--ok)}
       q.disabled = false;
       foot.textContent = 'Live from the ERP · ' + students.length + ' active students';
       openSheet(sheet);
+      if (STUDY) study();
     }).catch(problem);
     todaysNotices().catch(function () { /* shown on the cards */ });
   }
@@ -467,6 +468,7 @@ h2.sure{color:var(--ok)}
   var LABELS_URL = 'https://n8n.bscd.cat/webhook/afterclub/etiquetar', LABELS_WAIT = 5000, labels = {};
   var READ_AS = { stays: 'staying at the club', not_coming: 'not coming to the club', change: 'coming, pickup changes', unrelated: 'not about the club' };
   var FORCED = /\/dev\//.test(location.pathname) ? (/[?&]date=(\d{4}-\d\d-\d\d)/.exec(location.search) || [])[1] || '' : '';
+  var STUDY = /\/dev\//.test(location.pathname) && /[?&]study=1/.test(location.search);
   function todayIso() { return FORCED || day(new Date()); }
   function rows(d) { if (Array.isArray(d)) return d; for (var k in d || {}) if (Array.isArray(d[k])) return d[k]; return []; }
 
@@ -499,6 +501,41 @@ h2.sure{color:var(--ok)}
       .then(function (js) { var got = (js && js.labels) || {}; Object.keys(got).forEach(function (id) { labels[id] = got[id]; }); })
       .catch(function () { /* drawn without labels */ })
       .then(function () { clearTimeout(wait); });
+  }
+  // Threshold study, dev preview only (?study=1): sends this school year's notifications of the club children
+  // through the same n8n flow and saves what Jev read, by notification number, to compare with who really came.
+  // The file holds numbers and labels only: no names and no message text.
+  function study() {
+    var box = el('div', 'card'), go = el('button', '', 'Send this year\u2019s notifications to Jev'), log = el('div', 'quiet', 'Nothing has been sent yet.');
+    box.appendChild(el('div', 'child', 'Threshold study')); box.appendChild(log); box.appendChild(go); go.type = 'button';
+    cview.parentNode.insertBefore(box, cview);
+    go.addEventListener('click', function () {
+      go.disabled = true; log.textContent = 'Reading the notifications from the APP\u2026';
+      var club = {}, got = {}, failed = 0;
+      students.forEach(function (s) { if (s.club) club[s.id] = 1; });
+      get('/notificacions/curs/' + session.year).then(function (d) {
+        var ask = ((d && d.notificacions) || []).filter(function (n) {
+          return txt(n.missatge) && (n.ids_alumnes || []).some(function (id) { return club[id]; });
+        }).map(function (n) { return { id: Number(n.id), type: txt((n.notificacions_tipus || {}).en) || 'Other', text: txt(n.missatge) }; });
+        var i = 0, SIZE = 50;
+        function next(again) {
+          if (i >= ask.length) return done(ask.length);
+          log.textContent = 'Asking Jev: ' + i + ' of ' + ask.length + '\u2026';
+          var part = ask.slice(i, i + SIZE);
+          fetch(LABELS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: session.token, notices: part }) })
+            .then(function (r) { if (!r.ok) throw r.status; return r.json(); })
+            .then(function (js) { Object.keys(js.labels || {}).forEach(function (id) { got[id] = js.labels[id]; }); failed += js.errors || 0; i += SIZE; next(false); })
+            .catch(function () { if (again) { failed += part.length; i += SIZE; } next(!again); });
+        }
+        next(false);
+      }).catch(function () { log.textContent = 'Could not read the notifications. Reload and try again.'; go.disabled = false; });
+      function done(total) {
+        var a = el('a', '', 'Save jev-labels.json again');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify({ model: 'typesafe/jev-1.14', made: new Date().toISOString(), labels: got })], { type: 'application/json' }));
+        a.download = 'jev-labels.json'; box.appendChild(a); a.click();
+        log.textContent = 'Done: ' + Object.keys(got).length + ' of ' + total + ' notifications read' + (failed ? ', ' + failed + ' without an answer' : '') + '. The file jev-labels.json is in your downloads.';
+      }
+    });
   }
   function openSheet(s) {
     sheet = s; sheets.hidden = false; sheets.textContent = '';
